@@ -1,153 +1,54 @@
 import sys
-import sqlite3
+from PyQt6.QtWidgets import QMainWindow, QApplication, QMessageBox
+from ui import Ui_GameVaultMainWindow
 
-from PyQt6.QtWidgets import (
-    QApplication,
-    QWidget,
-    QVBoxLayout,
-    QLabel,
-    QLineEdit,
-    QPushButton,
-    QListWidget
-)
-
-db = sqlite3.connect("students.db")
-cursor = db.cursor()
-
-cursor.execute("""
-CREATE TABLE IF NOT EXISTS students (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT,
-    age INTEGER,
-    course INTEGER,
-    debt INTEGER,
-    reason TEXT
-)
-""")
-
-db.commit()
-
-
-class Window(QWidget):
+class GameVaultWindow(QMainWindow):
     def __init__(self):
         super().__init__()
+        # Инициализация интерфейса
+        self.ui = Ui_GameVaultMainWindow()
+        self.ui.setupUi(self)
 
-        self.setWindowTitle("База должников 😈")
-        self.resize(500, 600)
+        # Подключение сигналов к слотам (методам класса с префиксом _on_)
+        self.ui.btn_add.clicked.connect(self._on_add_clicked)
+        self.ui.btn_clear.clicked.connect(self._on_clear_clicked)
 
-        layout = QVBoxLayout()
+    def _on_add_clicked(self):
+        """Слот для обработки нажатия кнопки 'Добавить'"""
+        title = self.ui.txt_title.text().strip()
+        platform = self.ui.cmb_platform.currentText()
+        price = self.ui.sb_price.value()
 
-        title = QLabel("Добавить студента")
-
-        self.name_input = QLineEdit()
-        self.name_input.setPlaceholderText("Имя")
-
-        self.age_input = QLineEdit()
-        self.age_input.setPlaceholderText("Возраст")
-
-        self.course_input = QLineEdit()
-        self.course_input.setPlaceholderText("Курс")
-
-        self.debt_input = QLineEdit()
-        self.debt_input.setPlaceholderText("Долг")
-
-        self.reason_input = QLineEdit()
-        self.reason_input.setPlaceholderText("Причина долга")
-
-        self.add_btn = QPushButton("Добавить студента")
-
-        self.students_list = QListWidget()
-
-        layout.addWidget(title)
-        layout.addWidget(self.name_input)
-        layout.addWidget(self.age_input)
-        layout.addWidget(self.course_input)
-        layout.addWidget(self.debt_input)
-        layout.addWidget(self.reason_input)
-        layout.addWidget(self.add_btn)
-        layout.addWidget(self.students_list)
-
-        self.setLayout(layout)
-
-        self.add_btn.clicked.connect(self.add_student)
-
-        self.load_students()
-
-    def add_student(self):
-        name = self.name_input.text()
-        age = self.age_input.text()
-        course = self.course_input.text()
-        debt = self.debt_input.text()
-        reason = self.reason_input.text()
-
-        if not all([name, age, course, debt, reason]):
+        # Валидация заполнения названия
+        if not title:
+            QMessageBox.warning(self, "Ошибка ввода", "Введите название игры!")
             return
 
-        cursor.execute("""
-        INSERT INTO students (
-            name,
-            age,
-            course,
-            debt,
-            reason
-        )
-        VALUES (?, ?, ?, ?, ?)
-        """, (
-            name,
-            age,
-            course,
-            debt,
-            reason
-        ))
-
-        db.commit()
-
-        self.name_input.clear()
-        self.age_input.clear()
-        self.course_input.clear()
-        self.debt_input.clear()
-        self.reason_input.clear()
-
-        self.load_students()
-
-    def load_students(self):
-        self.students_list.clear()
-
-        cursor.execute("""
-        SELECT
-            name,
-            age,
-            course,
-            debt,
-            reason
-        FROM students
-        """)
-
-        students = cursor.fetchall()
-
-        for student in students:
-            name, age, course, debt, reason = student
-
-            if int(debt) > 10000:
-                status = "🚨 Опасный должник"
-            else:
-                status = "✅ Еще можно спасти"
-
-            text = (
-                f"{name} | "
-                f"{age} лет | "
-                f"{course} курс | "
-                f"{debt} сом | "
-                f"{reason} | "
-                f"{status}"
+        # Валидация цены (согласно требованию: цена должна быть > 0)
+        if price <= 0:
+            QMessageBox.warning(
+                self, 
+                "Некорректная цена", 
+                "Цена должна быть строго больше 0.00!"
             )
+            return
 
-            self.students_list.addItem(text)
+        # Логика успешного добавления (например, вывод в консоль)
+        print(f"Добавлено: {title} | Платформа: {platform} | Цена: {price:.2f}")
+        
+        # Опционально: очищаем поля после успешного добавления
+        self._on_clear_clicked()
+
+    def _on_clear_clicked(self):
+        """Слот для сброса всех полей формы"""
+        self.ui.txt_title.clear()
+        self.ui.cmb_platform.setCurrentIndex(0) # Сброс на первый элемент (PC)
+        self.ui.sb_price.setValue(0.00)         # Сброс цены до нуля
 
 
-app = QApplication(sys.argv)
-
-window = Window()
-window.show()
-
-sys.exit(app.exec())
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    window = GameVaultWindow()
+    window.show()
+    sys.argv = [""] # Инструкция для избежания конфликтов в некоторых IDE
+    sys.exit(app.exec())
